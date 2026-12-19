@@ -1,6 +1,10 @@
-# Hardware Design Mentor V1.4
+# Hardware Design Mentor V2.0
 
 面向 **嘉立创 EDA 专业版** 的硬件设计 Skill。先按真实需求比较性能与综合成本，再按阶段协助完成器件选型、原理图、PCB 布局布线和打板前复核；默认由用户操作 EDA。
+
+## Linux 安装与升级
+
+仓库内读取 `SKILL.md` 即可使用；安装到助手时复制到技能目录。保留现有项目 JSON 和状态文件，升级只替换 Skill 副本，不覆盖用户 EDA 工程。旧版无 `schema_version` 的布局 JSON 仍走矩形模式；要试布时新建副本，按示例补齐 `schema_version: 2` 和真实封装几何，不能把概念矩形自动算作封装。
 
 ## 快速开始
 
@@ -16,7 +20,20 @@ python3 scripts/schematic_preview.py assets/example_circuit.json output
 
 在浏览器离线打开 `output/schematic.html`，先看整页，再看同源局部图、分区料表和页末成本。可缩放、拖动、点击总图的分区空白或标题放大、搜索及高亮同名网络；可导出 BOM/SVG。例子是 RC 滤波小电路，报价未核实。真实项目按 [电路数据格式](references/workflow.md#电路数据与预演)填入物料、封装和网络；网页不替代嘉立创原生 ERC、DRC 与实测。
 
-## 布局预演
+## PCB 焊盘与关键网试布
+
+在已下载的仓库目录运行，Python 3 标准库即可：
+
+```bash
+python3 scripts/schematic_preview.py assets/example_circuit.json output
+python3 scripts/layout_preview.py assets/example_pad_layout.json output/pcb.html \
+  --pins output/pin_connections.csv --report output/pcb_review.json \
+  --coordinates output/coordinates.csv
+```
+
+打开 `output/pcb.html`。示例展示焊盘、层、禁区、过孔、飞线和关键网，仍使用演练封装，不生成可录入的坐标 CSV。更换为原生 EDA / 可追溯封装数据，按[试布与坐标校准](references/layout.md#焊盘级试布与坐标校准)录入实测锚点后再输出坐标。查看脚号不匹配、过孔或间距问题时，先改 JSON，再重跑；别用移动前的试布。
+
+## 旧版矩形预演
 
 仅需 Python 3，无第三方依赖：
 
@@ -60,6 +77,7 @@ Ubuntu/Linux 工作环境中执行 8 项 BOM 回归：批量价、起订量、�
 
 ## 版本变更
 
+- **V2.0**：可选焊盘级布局、分层试布和间距诊断、原理图引脚对照、坐标锚点校准、完善续做状态；保留 V1.4 整页交付。暂不自动寻路、计算阻抗、求解铺铜、读取专有 EDA 工程或自动制造。
 - **V1.4**：按整页交付、分区复现，复用同一份 SVG 和电路数据；增加本区料表、页末成本与跨页网复核。
 - **V1.3**：整板先设计后复现，批量采购核验；一个电路 JSON 生成离线原理图、同源 BOM 和连接表，复用现有成本核算。
 - **V1.2**：新增层数与制造工艺决策、A/B/C 复核闭环、完整制造成本比较和五类案例；未改布局预演或 BOM 脚本。
