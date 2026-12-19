@@ -1,4 +1,4 @@
-# Hardware Design Mentor V1.2
+# Hardware Design Mentor V1.3
 
 面向 **嘉立创 EDA 专业版** 的硬件设计 Skill。先按真实需求比较性能与综合成本，再按阶段协助完成器件选型、原理图、PCB 布局布线和打板前复核；默认由用户操作 EDA。
 
@@ -6,7 +6,15 @@
 
 1. 将本目录复制到支持 `SKILL.md` 的助手技能目录（如 `~/.agents/skills/hardware-design-mentor`），或者在项目中让助手读取 `SKILL.md`。
 2. 新项目复制 [项目状态模板](assets/PROJECT_STATE.md)，已有项目提供当前版本、原理图或网表，以及卡住的环节。
-3. 示例：「使用 hardware-design-mentor，帮我设计低压 STM32 采集板。先明确最低性能与综合预算，比较可行架构并核对单件和批量来源，每次只推进一个阶段。」
+3. 示例：「使用 hardware-design-mentor，帮我设计低压 STM32 采集板。先做完整选型、核价和电气设计，再交付原理图及 BOM；按模块指导我复现。」
+
+## 整板原理图预演
+
+```bash
+python3 scripts/schematic_preview.py assets/example_circuit.json output
+```
+
+在浏览器离线打开 `output/schematic.html`，可缩放、拖动、搜位号或网名、跨页高亮同名网络，查看引脚与采购并导出 BOM/SVG。例子是 RC 滤波小电路，报价未核实。真实项目按 [电路数据格式](references/workflow.md#电路数据与预演)填入物料、封装和网络；网页不替代嘉立创原生 ERC、DRC 与实测。
 
 ## 布局预演
 
@@ -52,6 +60,7 @@ Ubuntu/Linux 工作环境中执行 8 项 BOM 回归：批量价、起订量、�
 
 ## 版本变更
 
+- **V1.3**：整板先设计后复现，批量采购核验；一个电路 JSON 生成离线原理图、同源 BOM 和连接表，复用现有成本核算。
 - **V1.2**：新增层数与制造工艺决策、A/B/C 复核闭环、完整制造成本比较和五类案例；未改布局预演或 BOM 脚本。
 - **V1.1**：增加需求冻结、硬准入与方案评分、SKU 级采购核验、综合成本与降本清单，提供 BOM 计算器和三个案例。保留嘉立创专业版逐阶段操作、交互布局、坐标导出、布线与制造复核。
 - **V1.0**：初版嘉立创专业版分阶段教学，支持布局预演与制造复核。
