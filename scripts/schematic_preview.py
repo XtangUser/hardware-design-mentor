@@ -5,6 +5,7 @@ import csv
 from collections import Counter
 from contextlib import redirect_stdout
 from datetime import date
+from decimal import Decimal
 from html import escape
 import io
 import json
@@ -18,6 +19,9 @@ BOM = "ref name maker mpn lcsc footprint value stock datasheet offer checked sta
 PINS = "ref pin name net state".split()
 SHAPES = {
     "resistor": '<rect x="72" y="41" width="36" height="14"/>',
+    "inductor": '<path d="M60 48a7.5 10 0 0 1 15 0a7.5 10 0 0 1 15 0a7.5 10 0 0 1 15 0a7.5 10 0 0 1 15 0"/>',
+    "fuse": '<rect x="72" y="40" width="36" height="16"/><path d="M72 48h36"/>',
+    "switch": '<circle cx="72" cy="48" r="3"/><circle cx="108" cy="48" r="3"/><path d="M75 45l27-16"/>',
     "capacitor": '<path d="M84 32v32 M96 32v32"/>',
     "diode": '<path d="M76 32v32l26-16z M103 32v32"/>',
     "led": '<path d="M76 32v32l26-16z M103 32v32 M98 27l13-11h-7 M111 16v7 M111 32l13-11h-7 M124 21v7"/>',
@@ -168,7 +172,7 @@ def schematic(placed, parts):
              f'<title>{escape(ref + " " + p["mpn"])}</title>',
              f'<text class="caption" x="90" y="-25" text-anchor="middle">{escape(ref + " · " + p["value"])}</text>']
         if sym in SHAPES:
-            a, b = {"resistor": (72, 108), "capacitor": (84, 96)}.get(sym, (76, 103))
+            a, b = {"resistor": (72, 108), "capacitor": (84, 96), "inductor": (60, 120), "fuse": (72, 108), "switch": (69, 111)}.get(sym, (76, 103))
             s += [f'<path d="M0 48H{a} M{b} 48H180"/>', SHAPES[sym]]
         else:
             s.append(f'<rect width="{w}" height="{h}" rx="{0 if sym == "connector" else 3}"/>')
@@ -204,11 +208,11 @@ def svg_page(width, height, content):
 
 
 SVG_STYLE = """
-svg{background:white;font:12px sans-serif;touch-action:none}
-svg path,svg rect,svg circle{stroke:#184276;stroke-width:1.7;fill:white}
+svg{background:#fffbef;font:12px sans-serif;touch-action:none}
+svg path,svg rect,svg circle{stroke:#7e2632;stroke-width:1.7;fill:#fffbef}
 svg path{fill:none} svg .wire path,svg .wire circle{stroke:#087554}
 svg .hit path,svg .hit circle{stroke:#e36113;stroke-width:3}
-svg .hit text{fill:#aa3900;font-weight:700}.caption{font-weight:bold}
+svg .hit text{fill:#aa3900;font-weight:700}.caption{font-weight:bold;fill:#254f91}.frame{fill:none;stroke:#9e393a}.zone{cursor:zoom-in}.zone .frame{pointer-events:all}
 """
 
 UI = r"""
@@ -224,6 +228,13 @@ function highlight(net,ref){document.querySelectorAll('svg .hit').forEach(e=>e.c
  for(const p of pages) for(const e of p.querySelectorAll('.wire')) if(net ? e.dataset.net===net : ref && e.closest('[data-ref]').dataset.ref===ref) e.classList.add('hit');
  qs('#notice').textContent=net?'网络：'+net:ref?'器件：'+ref:'';
 }
+for(const p of pages) p.addEventListener('click',e=>{
+ const a=e.target.closest('article [data-ref]');if(a){
+  selected=a.dataset.ref;highlight(e.target.closest('.wire')?.dataset.net,selected);
+  const row=[...document.querySelectorAll('#bom tbody tr')].find(r=>r.cells[0].textContent===selected);
+  qs('#part').textContent=row?Array.from(row.cells).slice(0,8).map(c=>c.textContent).join(' · '):selected;
+ }
+});
 const search=qs('#search');
 search.oninput=()=>{let q=search.value.trim().toLowerCase();if(!q){highlight();return}
  for(const [i,p] of pages.entries()){
@@ -244,7 +255,7 @@ for(const p of pages){
  s.onpointercancel=()=>start=null;
  s.onpointerup=()=>{if(!start)return;let t=start.target;
  if(!start.moved){let net=t.closest('.wire')?.dataset.net,ref=t.closest('[data-ref]')?.dataset.ref;
- highlight(net,ref);if(ref){selected=ref;const row=[...document.querySelectorAll('#bom tbody tr')].find(r=>r.cells[0].textContent===ref);
+ highlight(net,ref);if(!ref && t.closest('.zone'))set(t.closest('.zone').dataset.focus.split(' '));if(ref){selected=ref;const row=[...document.querySelectorAll('#bom tbody tr')].find(r=>r.cells[0].textContent===ref);
  qs('#part').textContent=row?Array.from(row.cells).slice(0,8).map(c=>c.textContent).join(' · '):ref;
  } }start=null;};
 }
@@ -270,9 +281,88 @@ def table(ident, rows, fields, labels=None):
     return f'<table id="{ident}"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>'
 
 
+def page_regions(data, pins, bom, groups, unit):
+    """Reuse one rendered region in both the overview and its drawing guide."""
+    placed = data["components"]
+    sheets = {}
+    net_sheets = {}
+    for p in pins:
+        if p["net"]:
+            net_sheets.setdefault(p["net"], set()).add(placed[p["ref"]]["sheet"])
+    for ref, component in placed.items():
+        sheet = component["sheet"]
+        region = component.get("region", sheet)
+        if not isinstance(region, str) or not region.strip():
+            raise ValueError(f"{ref}: invalid region")
+        sheets.setdefault(sheet, {}).setdefault(region, {})[ref] = component
+    bom_by_ref = {r["ref"]: r for r in bom}
+    pages, html = [], []
+    for sheet, regions in sheets.items():
+        overview, guides, y, w = [], [], 70, 0
+        refs = set()
+        for i, (region, subset) in enumerate(regions.items(), 1):
+            _, rw, rh, symbols = schematic(subset, data["parts"])[0]
+            label = f"{i:02d} · {region}"
+            drawing = (f'<rect class="frame" x="8" y="8" width="{rw-16}" height="{rh-16}"/>'
+                       f'<text class="caption" x="24" y="31">{escape(label)}</text>{symbols}')
+            overview.append(f'<g class="zone" data-focus="0 {y} {rw} {rh}" transform="translate(0,{y})">{drawing}</g>')
+            refs.update(subset)
+            w = max(w, rw)
+            y += rh + 22
+            items = {}
+            for ref, component in subset.items():
+                key = component["part"]
+                if key in items:
+                    items[key]["ref"] += "、" + ref
+                    items[key]["qty"] += 1
+                else:
+                    row = bom_by_ref[ref]
+                    items[key] = {**row, "qty": 1, "lcsc": row["lcsc"] or "未核实／不适用",
+                                  "unit_price": (row["unit_price"] + " " + unit) if row["unit_price"] else "未核实",
+                                  "stock": row["stock"] or "未核实"}
+            cols = "ref mpn value footprint lcsc qty unit_price stock offer".split()
+            names = dict(zip(cols, "位号 完整型号 参数 封装 立创编号 数量 单价 库存 采购来源".split()))
+            complex_refs = {ref for ref, c in subset.items()
+                            if data["parts"][c["part"]].get("symbol", "ic") in ("ic", "connector", "mosfet", "switch")}
+            pin_rows = [p for p in pins if p["ref"] in complex_refs]
+            notes = data.get("notes", {}).get(sheet, {}).get(region, [])
+            if not isinstance(notes, list) or any(not isinstance(n, str) for n in notes):
+                raise ValueError(f"{sheet}/{region}: notes must be a list of strings")
+            notice = "".join(f"<li>{escape(n)}</li>" for n in notes)
+            guides.append(f'<article><h3>{escape(label)}</h3>{svg_page(rw,rh,drawing)}'
+                          f'{table("", items.values(), cols, names)}'
+                          + (f'<details open><summary>易错器件逐引脚连接</summary>{table("",pin_rows,PINS)}</details>' if pin_rows else "")
+                          + (f"<ul>{notice}</ul>" if notice else "") + "</article>")
+        y += 55
+        frame = (f'<rect class="frame" x="2" y="2" width="{w-4}" height="{y-4}"/>'
+                 f'<text class="caption" x="24" y="37">{escape(sheet)}</text>'
+                 f'<path class="frame" d="M{w-390} {y-46}H{w-2} M{w-390} {y-46}V{y-2}"/>'
+                 f'<text class="caption" x="{w-376}" y="{y-18}">Hardware Design Mentor · {len(refs)} 件</text>')
+        content = frame + "".join(overview)
+        cross = "；".join(f"{net} → {'、'.join(sorted(names - {sheet}))}"
+                         for net, names in sorted(net_sheets.items()) if sheet in names and len(names) > 1)
+        page_parts = Counter(placed[r]["part"] for r in refs)
+        normalized = {key: {tier: ((spec[0], spec[1], page_parts[key], *spec[3:]), bounds, status)
+                                    for tier, (spec, bounds, status) in groups[key].items()} for key in page_parts}
+        bought = list(costs.calculate(normalized, 1))
+        if all(r[-1] is not None for r in bought):
+            lo, hi, _ = costs.summarize(bought)
+            consumed = tuple(sum((r[-1][i] * Decimal(page_parts[r[0]]) / r[3] for r in bought), Decimal(0)) for i in (0, 1))
+            price = f"本页物料 {costs.money(*consumed)} {unit}；本页单独采购 {costs.money(lo,hi)} {unit}"
+            if any(r[5] == "estimate" for r in bought):
+                price += "（含估算）"
+        else:
+            price = "存在未核实价格，本页成本不作完整报价"
+        html.append(f'<section class="sheet"><h2>{escape(sheet)}</h2>{svg_page(w,y,content)}'
+                    f'{"".join(guides)}<footer>本页 {len(refs)} 件 · {escape(price)}；整板采购不应把分页起购量相加。'
+                    f'<br>跨页网络：{escape(cross or "无")}。'
+                    '已检查数据结构；复现后核对脚号、同名网络、保护及 ERC。</footer></section>')
+        pages.append((sheet, w, y, content))
+    return pages, "".join(html)
+
+
 def generate(data, out):
     pins, tiers, missing = compile_circuit(data)
-    pages = schematic(data["components"], data["parts"])
     out.mkdir(parents=True, exist_ok=True)
     cost_file = out / "bom_cost_input.csv"
     # Delegate tier/quantity/price checks and arithmetic to the existing calculator.
@@ -299,8 +389,8 @@ def generate(data, out):
     out.joinpath("BOM.csv").write_text(bom_csv, encoding="utf-8")
     out.joinpath("pin_connections.csv").write_text(csv_text(pins, PINS), encoding="utf-8")
     out.joinpath("netlist.csv").write_text(csv_text(sorted((p for p in pins if p["net"]), key=lambda p:p["net"]), ["net", "ref", "pin"]), encoding="utf-8")
+    pages, drawings = page_regions(data, pins, bom, groups, unit)
     options = "".join(f"<option>{escape(sheet)}</option>" for sheet, *_ in pages)
-    drawings = "".join(f'<section class="sheet"><h2>{escape(sheet)}</h2>{svg_page(w,h,s)}</section>' for sheet,w,h,s in pages)
     # One combined static SVG; HTML can additionally export just the active page.
     offset, layers = 0, []
     for sheet, w, h, s in pages:
@@ -311,10 +401,10 @@ def generate(data, out):
     statuses = ("有待核实采购项：" + "、".join(missing)) if missing else "采购字段齐全；需人工复核证据与工况"
     html = f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>{title}</title>
 <style>
-body{{margin:0;background:#f0f4f9;color:#183047;font:15px system-ui}} main{{padding:1rem;overflow:auto;background:#f0f4f9}} nav{{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}} svg{{width:100%;height:65vh;border:1px solid #aab9c8;cursor:grab}} button,select,input{{padding:.4rem}} table{{border-collapse:collapse;background:white}} td,th{{border:1px solid #bdc9d5;padding:.4rem;max-width:30ch;overflow-wrap:anywhere}} @media print{{nav,details,#notice,#part{{display:none}} .sheet{{display:block!important;break-after:page}} svg{{height:auto}}}}
+body{{margin:0;background:#f0f4f9;color:#183047;font:15px system-ui}} main{{padding:1rem;overflow:auto;background:#f0f4f9}} nav{{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}} svg{{width:100%;height:65vh;border:1px solid #aab9c8;cursor:grab}} article{{margin:1rem 0 2rem;overflow:auto}} article svg{{height:min(38vh,450px);cursor:default}} footer{{padding:1rem;background:white}} button,select,input{{padding:.4rem}} table{{border-collapse:collapse;background:white}} td,th{{border:1px solid #bdc9d5;padding:.4rem;max-width:30ch;overflow-wrap:anywhere}} @media print{{nav,details,#notice,#part{{display:none}} .sheet{{display:block!important;break-after:page}} svg{{height:auto}}}}
 {SVG_STYLE}</style>
 <main><h1>{title}</h1><p>{escape(statuses)}。EDA 复现参考，不是原生工程、ERC 或生产放行。相同网络标签表示相连。</p>
-<nav><select id="sheet" aria-label="模块">{options}</select><input id="search" placeholder="搜索位号或完整网名" aria-label="搜索位号或网名">
+<nav><select id="sheet" aria-label="原理图页">{options}</select><input id="search" placeholder="搜索位号或完整网名" aria-label="搜索位号或网名">
 <button id="reset">复位</button><button id="full">全屏</button><button id="svg">导出本页 SVG</button><button id="print">打印</button>
 <button id="bomdl">导出 BOM</button><button id="copy">复制立创编号</button></nav>
 <p id="notice" role="status"></p><p id="part"></p>{drawings}
