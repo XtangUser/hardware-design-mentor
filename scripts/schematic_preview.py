@@ -22,6 +22,7 @@ SHAPES = {
     "inductor": '<path d="M60 48a7.5 10 0 0 1 15 0a7.5 10 0 0 1 15 0a7.5 10 0 0 1 15 0a7.5 10 0 0 1 15 0"/>',
     "fuse": '<rect x="72" y="40" width="36" height="16"/><path d="M72 48h36"/>',
     "switch": '<circle cx="72" cy="48" r="3"/><circle cx="108" cy="48" r="3"/><path d="M75 45l27-16"/>',
+    "crystal": '<rect x="86" y="36" width="8" height="24"/><path d="M79 31v34 M101 31v34"/>',
     "capacitor": '<path d="M84 32v32 M96 32v32"/>',
     "diode": '<path d="M76 32v32l26-16z M103 32v32"/>',
     "led": '<path d="M76 32v32l26-16z M103 32v32 M98 27l13-11h-7 M111 16v7 M111 32l13-11h-7 M124 21v7"/>',
@@ -172,7 +173,7 @@ def schematic(placed, parts):
              f'<title>{escape(ref + " " + p["mpn"])}</title>',
              f'<text class="caption" x="90" y="-25" text-anchor="middle">{escape(ref + " · " + p["value"])}</text>']
         if sym in SHAPES:
-            a, b = {"resistor": (72, 108), "capacitor": (84, 96), "inductor": (60, 120), "fuse": (72, 108), "switch": (69, 111)}.get(sym, (76, 103))
+            a, b = {"resistor": (72, 108), "capacitor": (84, 96), "crystal": (79, 101), "inductor": (60, 120), "fuse": (72, 108), "switch": (69, 111)}.get(sym, (76, 103))
             s += [f'<path d="M0 48H{a} M{b} 48H180"/>', SHAPES[sym]]
         else:
             s.append(f'<rect width="{w}" height="{h}" rx="{0 if sym == "connector" else 3}"/>')
@@ -192,6 +193,9 @@ def schematic(placed, parts):
                     label = "NC"
                 elif net == "GND":
                     s.append(f'<path d="M{label_x} {yy}v7m-8 0h16m-13 4h10m-7 4h4"/>')
+                    label = net
+                elif net in p.get("power_labels", []):
+                    s.append(f'<path d="M{label_x} {yy}v-9m-6 0h12"/>')
                     label = net
                 else:
                     s.append(f'<circle cx="{label_x}" cy="{yy}" r="3"/>')
