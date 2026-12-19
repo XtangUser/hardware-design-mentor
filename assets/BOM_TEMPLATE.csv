@@ -1,0 +1,5 @@
+item,category,basis,qty,spare_pct,moq,pack,break_qty,price_low,price_high,status,currency,price_scope,evidence
+核心器件,hardware,per_unit,1,0,1,1,1,,,unknown,CNY,normalized,
+PCB制造（批次开工费）,hardware,per_batch,1,0,1,1,1,,,unknown,CNY,normalized,
+软件开发,software,per_batch,1,0,1,1,1,,,unknown,CNY,normalized,
+验证测试,testing,per_batch,1,0,1,1,1,,,unknown,CNY,normalized,
