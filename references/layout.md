@@ -31,3 +31,13 @@
 - **C · 实际布线与制造**：以实际网络、平面分割、换层回流、压降/温升、阻抗证据、DRC（Design Rule Check，设计规则检查）和板厂制造检查为准。DRC 不证明信号质量、EMC 或可靠性；记录需要实测的量与量具。改层需重算阻抗/时序、核对回流/热、重新报价和导出同版制造文件，必要时退回 B。
 
 标准交付：**层数／板厚及铜厚／逐层结构／关键依据／替代方案的成本与性能取舍／未验证风险／下一复核条件**。没有实板数字时，不用未经核实的数值填满表格。
+
+## 焊盘级试布与坐标校准
+
+`layout_preview.py` 保留旧 JSON。新版从 [演练布局](../assets/example_pad_layout.json) 复制，`schema_version: 2`；单位 mm、底视显示仍以从顶面俯视为基准。预演板框为矩形，暂只检查顶/底铜；内层叠层按制造证据另审。
+
+- `parts` 的 `x/y` 是封装原点，不是外形中心。可填 `body_offset: [x,y]`、`angle`（逆时针）、`side`、`locked`、`mpn/footprint/reason`；底面坐标以封装局部 X 先镜像，再旋转。只有核对可信封装的外廓、脚号、原点、焊盘与孔后标 `footprint_status: "verified"` 并记录 `footprint_source`。
+- `pads` 要有 `pin/x/y/w/h/type/shape`，可选 `angle/net`；形状 `rect/round/oval`，类型 `smd/tht`，通孔需填 **实际钻孔** `drill`；`--pins` 可读原理图连接 CSV，对照每个焊盘的网名，不能手改绕过不匹配。不能读原生专有 EDA 库时，先用用户导出或封装尺寸补输入；没有真实来源只生成带警告预演。
+- `rules` 给 `clearance/edge/min_width`；`routes` 按网记录 `from/to/width/path`，端点为 `位号.焊盘号`，路径节点 `[x,y,层]`；换层时同 XY 并填 `via.diameter/drill`。可选 `keepouts/holes` 和差分 `diff_pairs[{nets:[A,B],max_skew_mm:…}]`。几何检查会标出板边、禁铜、外廓、异网间距、错误端点和一对一差分试布长度差。焊盘外接框是保守近似，不是原生 DRC；无真实参考面、层间结构或铺铜连通时不能证明阻抗和回流。
+- `calibration` 录入 EDA 版次、真实证据、`origin`、`axes`（各 ±1）、分面 `rotation`（`sign/zero`）、`tolerance_mm/deg`（上限 0.1 mm / 1°）和 `anchors`（各含 `ref/xy/angle`）。各使用面至少有两枚横纵位置及方向都不同的已知锚点；用与当前文件同版的实际导出验证，底层另做镜像复核。工具不自动从截图提取坐标。未核准或存在几何问题不输出可录入 CSV；旧 CSV 不会被静默覆盖。
+- 网页可分层、高亮、拖动、旋转和锁定。移动后立即撤下旧焊盘/路径；导出 JSON、更新该网端点再生成，不能拿移动前的图指导布线。试布记录给出每条路径的起止焊盘、网络、线宽、层和长度；拐点取自同一 JSON。当前不自动寻路、没有铜皮连通求解或布线拥塞热图，GND 报错应结合实际铜皮重建、网名、孤岛与 DRC 定位。
