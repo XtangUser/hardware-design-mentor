@@ -11,8 +11,16 @@
       "value": "信号与地",
       "datasheet": "https://www.molex.com/en-us/products/part-detail/22232031",
       "symbol": "connector",
-      "pins": {"1": "1", "2": "2", "3": "3"},
-      "required": ["1", "2", "3"]
+      "pins": {
+        "1": "1",
+        "2": "2",
+        "3": "3"
+      },
+      "required": [
+        "1",
+        "2",
+        "3"
+      ]
     },
     "r": {
       "name": "厚膜电阻",
@@ -22,8 +30,14 @@
       "value": "10 kΩ",
       "datasheet": "https://www.vishay.com/docs/20035/dcrcwe3.pdf",
       "symbol": "resistor",
-      "pins": {"1": "电极", "2": "电极"},
-      "required": ["1", "2"]
+      "pins": {
+        "1": "电极",
+        "2": "电极"
+      },
+      "required": [
+        "1",
+        "2"
+      ]
     },
     "c": {
       "name": "多层陶瓷电容",
@@ -33,13 +47,51 @@
       "value": "100 nF",
       "datasheet": "https://ds.murata.com/simsurfing/mlcc.html?partnumbers=%5B%22GRM188R71H104KA93%22%5D",
       "symbol": "capacitor",
-      "pins": {"1": "电极", "2": "电极"},
-      "required": ["1", "2"]
+      "pins": {
+        "1": "电极",
+        "2": "电极"
+      },
+      "required": [
+        "1",
+        "2"
+      ]
     }
   },
   "components": {
-    "J1": {"part": "header", "sheet": "接线", "nets": {"1": "VIN", "2": "VOUT", "3": "GND"}},
-    "R1": {"part": "r", "sheet": "滤波", "nets": {"1": "VIN", "2": "VOUT"}},
-    "C1": {"part": "c", "sheet": "滤波", "nets": {"1": "VOUT", "2": "GND"}}
+    "J1": {
+      "part": "header",
+      "sheet": "低压 RC 演练",
+      "nets": {
+        "1": "VIN",
+        "2": "VOUT",
+        "3": "GND"
+      },
+      "region": "输入与输出"
+    },
+    "R1": {
+      "part": "r",
+      "sheet": "低压 RC 演练",
+      "nets": {
+        "1": "VIN",
+        "2": "VOUT"
+      },
+      "region": "低通滤波"
+    },
+    "C1": {
+      "part": "c",
+      "sheet": "低压 RC 演练",
+      "nets": {
+        "1": "VOUT",
+        "2": "GND"
+      },
+      "region": "低通滤波"
+    }
+  },
+  "notes": {
+    "低压 RC 演练": {
+      "低通滤波": [
+        "10 kΩ、100 nF 的理想截止频率约 159 Hz；未计入信号源阻抗与负载。"
+      ]
+    }
   }
 }
