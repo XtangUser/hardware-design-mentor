@@ -1,4 +1,4 @@
-# Hardware Design Mentor V1.1
+# Hardware Design Mentor V1.2
 
 面向 **嘉立创 EDA 专业版** 的硬件设计 Skill。先按真实需求比较性能与综合成本，再按阶段协助完成器件选型、原理图、PCB 布局布线和打板前复核；默认由用户操作 EDA。
 
@@ -29,6 +29,10 @@ python3 scripts/layout_preview.py assets/example_layout.json layout.html
 
 分阶段归档思路参考 [AirHardware](https://gitee.com/openLuat/airhardware)，未复制其代码。
 
+## PCB 层数与制造工艺
+
+由 Skill 主动给出层数、板厚、铜厚和逐层结构的条件推荐，比较工艺与综合成本。按[方案 A、布局 B、制造 C](references/layout.md)复核；没有实布、报价或实测证据的地方明确保留待核实。可参考[五类桌面验证](examples/README.md#pcb-叠层决策五类桌面验证)。
+
 ## 采购与成本
 
 先填[需求](assets/REQUIREMENTS_TEMPLATE.md)与[方案对照](assets/DESIGN_COMPARISON_TEMPLATE.md)，硬门槛通过后再比较成本和性能。用[采购记录](assets/SOURCING_TEMPLATE.csv)保存渠道证据，把统一币种与税运口径后的价格填入[成本模板](assets/BOM_TEMPLATE.csv)。
@@ -48,5 +52,6 @@ Ubuntu/Linux 工作环境中执行 8 项 BOM 回归：批量价、起订量、�
 
 ## 版本变更
 
+- **V1.2**：新增层数与制造工艺决策、A/B/C 复核闭环、完整制造成本比较和五类案例；未改布局预演或 BOM 脚本。
 - **V1.1**：增加需求冻结、硬准入与方案评分、SKU 级采购核验、综合成本与降本清单，提供 BOM 计算器和三个案例。保留嘉立创专业版逐阶段操作、交互布局、坐标导出、布线与制造复核。
 - **V1.0**：初版嘉立创专业版分阶段教学，支持布局预演与制造复核。
