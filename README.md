@@ -1,4 +1,4 @@
-# Hardware Design Mentor V1.5
+# Hardware Design Mentor V1.6
 
 面向 **嘉立创 EDA 专业版** 的硬件设计 Skill。先按真实需求比较性能与综合成本，再按阶段协助完成器件选型、原理图、PCB 布局布线和打板前复核；默认由用户操作 EDA。
 
@@ -6,15 +6,15 @@
 
 1. 将本目录复制到支持 `SKILL.md` 的助手技能目录（如 `~/.agents/skills/hardware-design-mentor`），或者在项目中让助手读取 `SKILL.md`。
 2. 新项目复制 [项目状态模板](assets/PROJECT_STATE.md) 和 [调研记录](assets/REFERENCE_RESEARCH.md)，先检索立创开源硬件平台、Gitee、GitHub 与原厂成熟参考；已有项目提供当前版本、原理图或网表，以及卡住的环节。
-3. 示例：「使用 hardware-design-mentor，帮我设计低压 STM32 采集板。先做完整选型、核价和电气设计，再交付原理图及 BOM；按模块指导我复现。」
+3. 示例：「使用 hardware-design-mentor，帮我设计低压 STM32 采集板。先确认立创商城及专业版库里的完整型号，完成电气设计，按分区带我在 EDA 中直接放置和连线；最终我从 EDA 导出 BOM。」
 
-## 整页原理图预演
+## 对话式原理图绘制（默认）
 
-```bash
-python3 scripts/schematic_preview.py assets/example_circuit.json output
-```
+整板先确定架构，整页先确认可用器件和连接方案，再在聊天中给功能分区、可放置清单、实际脚号和网名。用户在专业版直接绘制，截图与独立网表审核后推进。
 
-在浏览器离线打开 `output/schematic.html`，先看整页，再看同源局部图、分区料表和页末成本。可缩放、拖动、点击总图的分区空白或标题放大、搜索及高亮同名网络；可导出 BOM/SVG。例子是 RC 滤波小电路，报价未核实。真实项目按 [电路数据格式](references/workflow.md#电路数据与预演)填入物料、封装和网络；网页不替代嘉立创原生 ERC、DRC 与实测。
+- 以国内立创商城具体商品和嘉立创专业版实际搜索、符号、封装为硬门槛；开源缺件主动找等效替代并重新设计核验。不能访问原生库时集中列一批待核项，不假称已通过。
+- 原理图默认不输出 SVG/离线 HTML/预采购 BOM；旧预演程序保留，仅在用户另行要求时调用。PCB 布局预演仍可用。
+- [选型准入](references/sourcing-verification.md) · [对话式绘制](references/workflow.md#原理图对话式绘制) · [准入脚本](scripts/README.md#原理图绘制准入与预期网表)。
 
 ## 布局预演
 
@@ -45,7 +45,7 @@ python3 scripts/layout_preview.py assets/example_layout.json layout.html
 
 ## 采购与成本
 
-先填[需求](assets/REQUIREMENTS_TEMPLATE.md)与[方案对照](assets/DESIGN_COMPARISON_TEMPLATE.md)，硬门槛通过后再比较成本和性能。用[采购记录](assets/SOURCING_TEMPLATE.csv)保存渠道证据，把统一币种与税运口径后的价格填入[成本模板](assets/BOM_TEMPLATE.csv)。
+先填[需求](assets/REQUIREMENTS_TEMPLATE.md)与[方案对照](assets/DESIGN_COMPARISON_TEMPLATE.md)，硬门槛通过后再比较成本和性能。用户最终从审核后的 EDA 工程直接导出 BOM 自行采购。需要详细预算时才使用[采购记录](assets/SOURCING_TEMPLATE.csv)和[成本模板](assets/BOM_TEMPLATE.csv)，保留历史可选成本工具。
 
 ```bash
 python3 scripts/bom_calculator.py examples/rtk-base-rover/bom.csv --detail
@@ -65,6 +65,8 @@ Ubuntu/Linux 工作环境中执行 8 项 BOM 回归：批量价、起订量、�
 使用纯 Python 的 [design_check.py](scripts/README.md#本地设计对照检查) 核对独立网表的物理脚连通关系、显式的焊盘中心距离约束。只检查输入数据，不代替原生 EDA 的 ERC/DRC、生产检验或样板实测。
 
 ## 版本变更
+
+- **V1.6**：商城/专业版库双重准入、缺件主动等效改型、整页设计与聊天分区绘制；默认不生成原理图 SVG/离线 HTML、不预造采购 BOM；新增准入记录检查及无图形预期网表输出，保留原有布局、成本和验证工具。
 
 - **V1.5**：架构前成熟方案检索、许可及差异改型记录；可选原生工具适配；新增独立网表和量化焊盘距离检查，保留原整页原理图、布局预演和 BOM 流程。
 
