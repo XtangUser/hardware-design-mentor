@@ -1,0 +1,30 @@
+{
+  "_note": "字段演示，全部证据未确认，不是真实商品或准入通过。",
+  "selection": {
+    "route": "mall",
+    "checked_date": "",
+    "mall": {
+      "status": "pending",
+      "maker": "",
+      "mpn": "",
+      "lcsc": "",
+      "url": "",
+      "evidence": "",
+      "availability": "unknown"
+    },
+    "native": {
+      "status": "pending",
+      "version": "",
+      "maker": "",
+      "mpn": "",
+      "lcsc": "",
+      "footprint": "",
+      "pins": {},
+      "evidence": ""
+    },
+    "pin_status": "pending",
+    "pin_evidence": "",
+    "technical_status": "pending",
+    "technical_evidence": ""
+  }
+}
