@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Validate a circuit JSON and generate an offline reference schematic + CSVs."""
 import argparse
+import base64
+import subprocess
 import csv
 from collections import Counter
 from contextlib import redirect_stdout
@@ -140,7 +142,7 @@ def compile_circuit(data):
     return pins, quote_rows, unresolved
 
 
-def schematic(placed, parts):
+def schematic(placed, parts, *, chat=False):
     items, tops = {}, {}
     for ref, c in placed.items():
         p = parts[c["part"]]
@@ -156,13 +158,20 @@ def schematic(placed, parts):
             raise ValueError(f"{ref}: invalid left-side pins")
         right = [pin for pin in ps if pin not in side]
         sym = p.get("symbol", "ic")
-        if sym in SHAPES and (len(side) != 1 or len(right) != 1):
+        shapes = SHAPES
+        if chat:
+            shapes = {**SHAPES, "polar_capacitor": '<path d="M84 32v32 M96 32q-7 16 0 32 M69 27h10m-5 -5v10"/>'}
+        if sym in shapes and (len(side) != 1 or len(right) != 1):
             raise ValueError(f"{ref}: symbol needs one pin per side")
         if sym in ("led", "diode") and p["pins"][side[0]].upper() not in ("A", "ANODE"):
             raise ValueError(f"{ref}: diode left pin must be its anode")
+        if chat and sym == "polar_capacitor" and p["pins"][side[0]].upper() not in ("+", "POS", "POSITIVE"):
+            raise ValueError(f"{ref}: polarized capacitor left pin must be positive")
+        if chat and sym in ("diode", "led") and p["pins"][right[0]].upper() not in ("K", "CATHODE"):
+            raise ValueError(f"{ref}: diode right pin must be its cathode")
         h = max(86, 48 + 29 * max(len(side), len(right)))
         w = max(180, 80 + 8 * 2 * max(map(len, p["pins"].values())))
-        if sym in SHAPES:
+        if sym in shapes:
             w = 180
         if ix % 2 == 0:
             tops[sheet + "\0"] = y
@@ -170,22 +179,23 @@ def schematic(placed, parts):
 
         s = [f'<g data-ref="{escape(ref)}" transform="translate({x},{y})">',
              f'<title>{escape(ref + " " + p["mpn"])}</title>',
-             f'<text class="caption" x="90" y="-25" text-anchor="middle">{escape(ref + " · " + p["value"])}</text>']
-        if sym in SHAPES:
-            a, b = {"resistor": (72, 108), "capacitor": (84, 96), "inductor": (60, 120), "fuse": (72, 108), "switch": (69, 111)}.get(sym, (76, 103))
-            s += [f'<path d="M0 48H{a} M{b} 48H180"/>', SHAPES[sym]]
+             f'<text class="caption" x="90" y="-25" text-anchor="middle">{escape(ref + " · " + (p["mpn"] + " · " if chat else "") + p["value"])}</text>']
+        if sym in shapes:
+            a, b = {"resistor": (72, 108), "capacitor": (84, 96), "polar_capacitor": (84, 92.5), "inductor": (60, 120), "fuse": (72, 108), "switch": (69, 111)}.get(sym, (76, 103))
+            s += [f'<path d="M0 48H{a} M{b} 48H180"/>', shapes[sym]]
         else:
             s.append(f'<rect width="{w}" height="{h}" rx="{0 if sym == "connector" else 3}"/>')
         for left, entries in ((True, side), (False, right)):
             for i, pin in enumerate(entries):
-                yy, edge = (48 if sym in SHAPES else 32 + i * 29), (0 if left else w)
+                yy, edge = (48 if sym in shapes else 32 + i * 29), (0 if left else w)
                 label_x = edge + (-70 if left else 70)
                 anchor = "end" if left else "start"
                 net = c["nets"][pin]
-                s.append(f'<g class="wire" data-net="{escape(net or "")}" data-pin="{escape(pin)}">')
+                s.append(f'<g class="wire" data-net="{escape(net or "")}" data-pin="{escape(pin)}"' +
+                         (' data-nc="true">' if chat and net is None else '>'))
                 s.append(f'<path d="M{edge} {yy}H{label_x}"/>')
                 s.append(f'<text x="{edge + (-13 if left else 13)}" y="{yy-5}" text-anchor="{anchor}">{escape(pin)}</text>')
-                if sym not in SHAPES:
+                if sym not in shapes:
                     s.append(f'<text x="{edge + (10 if left else -10)}" y="{yy+4}" text-anchor="{"start" if left else "end"}">{escape(p["pins"][pin])}</text>')
                 if net is None:
                     s.append(f'<path d="M{label_x-4} {yy-4}l8 8m0 -8l-8 8"/>')
@@ -195,6 +205,8 @@ def schematic(placed, parts):
                     label = net
                 else:
                     s.append(f'<circle cx="{label_x}" cy="{yy}" r="3"/>')
+                    if chat and net in p.get("power_nets", []):
+                        s.append(f'<path d="M{label_x} {yy}v-12m-5 5l5-5 5 5"/>')
                     label = net
                 s.append(f'<text x="{label_x + (-6 if left else 6)}" y="{yy+4}" text-anchor="{anchor}">{escape(label)}</text></g>')
         s.append("</g>")
@@ -417,14 +429,101 @@ body{{margin:0;background:#f0f4f9;color:#183047;font:15px system-ui}} main{{padd
                                           statuses + "。\n" + "未检查实物、原生 ERC、封装或电气计算。\n", encoding="utf-8")
 
 
+CHAT_STYLE = """
+text{font:14px sans-serif;fill:#174c91}
+.caption{font-weight:bold}.wire path{stroke:#087442;fill:none}
+.wire circle{stroke:#087442;fill:#087442}
+.wire[data-nc] path{stroke:#913232}
+.symbols path,.symbols rect{stroke:#a12c3a;stroke-width:1.7}
+.symbols path{fill:none}.symbols rect{fill:white}
+.symbols .wire path{stroke:#087442}.symbols .wire[data-nc] path{stroke:#913232}
+"""
+
+
+def chat_regions(data, sheet, *, draft=False):
+    """Return transient images and placement rows; no files and no purchase BOM."""
+    from selection_gate import check
+    # Use the gate for page-wide evidence and connectivity, not only the displayed subgroup.
+    errors, _ = check(data, sheet)
+    if errors and not draft:
+        raise ValueError("page not ready: " + "; ".join(errors))
+    grouped = {}
+    for ref, raw in data["components"].items():
+        if raw["sheet"] != sheet:
+            continue
+        part = data["parts"][raw["part"]]
+        if set(part["pins"]) != set(raw["nets"]):
+            raise ValueError(f"{ref}: pin map mismatch")
+        region = raw.get("region", sheet)
+        if not isinstance(region, str) or not region.strip():
+            raise ValueError(f"{ref}: missing region name")
+        grouped.setdefault(region, {})[ref] = raw
+    if not grouped:
+        raise ValueError("empty sheet")
+    answer = []
+    for region, source in grouped.items():
+        if len(source) > 10:
+            raise ValueError(f"{region}: split into smaller functional regions")
+        # One readable column; ignore coordinates from the legacy overview and size
+        # margins conservatively for mixed Latin/CJK names and longer net labels.
+        placed, rows = {}, []
+        left = 110 + 15 * max(len(net or "NC") for c in source.values() for net in c["nets"].values())
+        y, width = 100, max(440, 40 + len(region) * 16)
+        for ref, raw in source.items():
+            part = data["parts"][raw["part"]]
+            placed[ref] = {**raw, "at": [left, y]}
+            sides = part.get("left", list(part["pins"])[:(len(part["pins"])+1)//2])
+            side_max = max(len(sides), len(part["pins"]) - len(sides))
+            body = max(180, 80 + 16 * max(map(len, part["pins"].values())))
+            caption = ref + " · " + part["mpn"] + " · " + part["value"]
+            y += max(86, 48 + 29 * side_max) + 65
+            width = max(width, 2 * left + body, left + 90 + len(caption) * 8 + 30)
+            # Drafts intentionally suppress catalog identifiers: they are not placeable lists.
+            code = None if draft else part.get("selection", {}).get("mall", {}).get("lcsc")
+            rows.append(dict(ref=ref, lcsc=code, **{k: part[k] for k in ("name", "mpn", "footprint", "value")}))
+        _, _, _, symbols = schematic(placed, data["parts"], chat=True)[0]
+        notice = "草案 / 未放行" if draft else "同名网络相连；非原生 ERC"
+        svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{y}" viewBox="0 0 {width} {y}">'
+               f'<style>{CHAT_STYLE}</style><defs><pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse">'
+               '<path d="M16 0H0V16" fill="none" stroke="#e5e7eb"/></pattern></defs>'
+               f'<rect width="{width}" height="{y}" fill="white"/><rect width="{width}" height="{y}" fill="url(#grid)"/>'
+               f'<text class="caption" x="20" y="23">{escape(region)}</text><text x="20" y="45">{notice}</text>'
+               f'<g class="symbols">{symbols}</g></svg>')
+        answer.append({"region": region, "svg": svg, "parts": rows})
+    return {"sheet": sheet, "draft": draft, "regions": answer, "blockers": errors}
+
+
+def png_in_memory(svg):
+    result = subprocess.run(["inkscape", "--pipe", "--export-type=png", "--export-filename=-"],
+                            input=svg.encode("utf-8"), capture_output=True, timeout=30)
+    if result.returncode or not result.stdout.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("Inkscape did not return a PNG; check installed rendering support")
+    return base64.b64encode(result.stdout).decode("ascii")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("circuit", type=Path)
-    parser.add_argument("output", type=Path)
+    parser.add_argument("output", type=Path, nargs="?")
+    parser.add_argument("--chat-sheet")
+    parser.add_argument("--draft", action="store_true")
+    parser.add_argument("--chat-format", choices=("svg", "png"), default="svg")
     args = parser.parse_args()
     try:
-        generate(json.loads(args.circuit.read_text(encoding="utf-8"), object_pairs_hook=unique), args.output)
-    except (ValueError, KeyError, TypeError, AttributeError, IndexError, OSError, ArithmeticError) as exc:
+        data = json.loads(args.circuit.read_text(encoding="utf-8"), object_pairs_hook=unique)
+        if args.chat_sheet:
+            if args.output:
+                raise ValueError("chat mode writes JSON to stdout, not an output directory")
+            payload = chat_regions(data, args.chat_sheet, draft=args.draft)
+            if args.chat_format == "png":
+                for region in payload["regions"]:
+                    region["png_base64"] = png_in_memory(region.pop("svg"))
+            print(json.dumps(payload, ensure_ascii=False))
+        elif args.output and not args.draft and args.chat_format == "svg":
+            generate(data, args.output)
+        else:
+            raise ValueError("specify --chat-sheet or an output directory for legacy preview")
+    except (ValueError, KeyError, TypeError, AttributeError, IndexError, OSError, ArithmeticError, subprocess.TimeoutExpired) as exc:
         parser.error(str(exc))
 
 
