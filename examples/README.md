@@ -45,3 +45,29 @@
 | 双天线 RTK 移动站 | 两颗 EA 参考[厂商 Moving Base 应用笔记](https://www.quectel.com/content/uploads/2024/02/Quectel_LC29HEA_Moving_Base_Application_Note_V1.0.pdf)；核对模块间差分消息、航向输出、天线基线和 PX4 实际接收链。不能把“支持 RTK”当作“双天线航向或跨厂互通已验证”。 |
 | 高速 ADC/FPGA | 按实际规格核对时钟、链路电平、有效精度、采样吞吐和存储预算，再核对封装逃线；单凭工作频率不能冻结层数或料号。 |
 | 大电流电源/电机驱动 | 先核最坏工况的启动或堵转电流、保护动作、热和连接器额定值；不能为低价取消保护，也不以厚铜代替压降和温升验证。 |
+
+## V1.5 成熟方案检索：两次桌面初筛示例
+
+查询日期：2026-12-20。这里只展示前置检索如何改变取舍；读了公开项目页/文件清单及可见说明，未下载完整工程、核对全部许可证正文、检查网表或实物，不能作为已完成的项目调研或实测。实际开发时按 [调研模板](../assets/REFERENCE_RESEARCH.md) 补齐版本、缺口和证据。
+
+### USB 2.0 扩展坞（SL2.1A）
+
+|渠道/检索词|候选与可见证据|建议及缺口|
+|---|---|---|
+|立创开源，SL2.1A USB HUB 拓展坞|[4 口专业版项目](https://oshwhub.com/haostudio/SL2.1A-USB-Hub)，页面标 GPL 3.0，描述 Type-C 输入、4 个 USB-A 输出及打印外壳；[方案验证板](https://oshwhub.com/kystar_xt/usb_hub) 作者称可用但长时间稳定性待测|优先核查接口/机械方案，不能把照片当吞吐、总线供电能力或长期稳定性测试|
+|GitHub，SL2.1A USB hub schematic PCB|[Hugoyhu 的四口工程](https://github.com/Hugoyhu/SL2.1A-Type-C-Hub)，列有 KiCad 源文件，作者称构建并测试；[oldrev 的低价验证板](https://github.com/oldrev/diy-usb2-hub) 明示缺少过流保护|前者为 Type-C 输出，与 USB-A 约束不同，需核许可证和测试条件；后者不作为有负载保护要求的整板基线|
+|Gitee，USB HUB USB2.0 SL2.1A 硬件原理图|[HelloWord Keyboard 相关硬件](https://gitee.com/penggebest/HelloWord-Keyboard/blob/main/README.md) 含 USB 扩展及 Type-C 模块，作者有修复记录|不满足同芯片整板证据，作为接口及问题记录的线索|
+|原厂/官方资料，SL2.1A datasheet|[原厂规格书（立创托管）](https://datasheet.lcsc.com/lcsc/1811151645_CoreChips-SL2-1A_C192893.pdf)、[嘉立创教育示例](https://wiki.lceda.cn/zh-hans/course-projects/electronic-fabrication/sl2.1a-usb-concentrator.html)|重核实际版本、时钟、CC、供电/保护、差分与回流，不用开源 BOM 当成交价|
+
+结论：可改型/独立重绘，经许可核查后借鉴机械方案与模块布局；重新计算功率预算、保护、晶振、板厂阻抗与工艺，验证各口枚举、负载、并发吞吐和边界条件。不能直接复制项目或宣称已稳定。
+
+### 固定基准站 + 双天线移动站
+
+|渠道/检索词|候选与可见证据|建议及缺口|
+|---|---|---|
+|立创开源，LC29H RTK GNSS 基站|[OEM780](https://oshwhub.com/32170z/oem780)，描述 LC29H + LTE，页面标 CC0；[openrtk](https://oshwhub.com/piao2200/openrtk)，有飞行及焊接展示、4G 差分，页面标 GPL 3.0 并有转载限制|只作通信、射频与机械线索；后缀、无线链路、电池及双天线航向未证实，分别核实授权|
+|GitHub，LC29H EA RTK moving base hardware|[RT_Open_GPS_Board](https://github.com/rtymk/RT_Open_GPS_Board)，LC29HEA + LoRa，提供 KiCad 文件，作者明确仍在开发|无线差分与载板候选，不代表 PX4 双天线航向成熟或符合用户预算；补读许可证、实际原理图及固件|
+|Gitee，LC29H RTK 双天线 基准站 PCB|[NtripShare](https://gitee.com/ntripshare)，公开差分转发项目，注明仅学习交流|只作软件/协议线索，未找到同约束完整硬件，不能作为整板底版|
+|原厂，LC29H(EA) moving base|[Quectel Moving Base Application Note V1.0](https://quectel.com/content/uploads/2024/02/Quectel_LC29HEA_Moving_Base_Application_Note_V1.0.pdf)，专门描述两个 EA 模块组成移动基线|优先核最新应用说明、完整后缀和固件，并区分固定基准站差分与机载移动基线航向|
+
+结论：原厂移动基线方案是核心技术候选；社区板仅辅助参考。固定基站、机载双模块、天线、无线链路、PX4 协议/固件和电源约束分别做实证，不能把单天线定位或网络差分项目当成双天线航向验收；原电源页不因此自动修改。

@@ -1,11 +1,11 @@
-# Hardware Design Mentor V1.4
+# Hardware Design Mentor V1.5
 
 面向 **嘉立创 EDA 专业版** 的硬件设计 Skill。先按真实需求比较性能与综合成本，再按阶段协助完成器件选型、原理图、PCB 布局布线和打板前复核；默认由用户操作 EDA。
 
 ## 快速开始
 
 1. 将本目录复制到支持 `SKILL.md` 的助手技能目录（如 `~/.agents/skills/hardware-design-mentor`），或者在项目中让助手读取 `SKILL.md`。
-2. 新项目复制 [项目状态模板](assets/PROJECT_STATE.md)，已有项目提供当前版本、原理图或网表，以及卡住的环节。
+2. 新项目复制 [项目状态模板](assets/PROJECT_STATE.md) 和 [调研记录](assets/REFERENCE_RESEARCH.md)，先检索立创开源硬件平台、Gitee、GitHub 与原厂成熟参考；已有项目提供当前版本、原理图或网表，以及卡住的环节。
 3. 示例：「使用 hardware-design-mentor，帮我设计低压 STM32 采集板。先做完整选型、核价和电气设计，再交付原理图及 BOM；按模块指导我复现。」
 
 ## 整页原理图预演
@@ -32,6 +32,8 @@ python3 scripts/layout_preview.py assets/example_layout.json layout.html
 | --- | --- |
 | 使用 Skill 或续做项目 | [SKILL.md](SKILL.md) |
 | 了解各阶段交付物 | [工作流](references/workflow.md) |
+| 寻找并改型成熟方案 | [开源方案检索](references/reference-discovery.md) |
+| 可选嘉立创原生工程协作 | [工具适配](references/tool-adapters.md) |
 | 规划板框与器件位置 | [布局说明](references/layout.md) |
 | 复核制造与首次上电 | [发布清单](references/release.md) |
 
@@ -58,7 +60,13 @@ python3 -m unittest discover -s tests -v
 
 Ubuntu/Linux 工作环境中执行 8 项 BOM 回归：批量价、起订量、包装倍数、备损、混币/错误输入、缺价、固定费用及 RTK 示例等通过。旧版与新版从同一 JSON 生成的布局 HTML 逐字节一致；未新增真实焊盘渲染，未进行 EDA 实物或交互复验。公开渠道价格是案例快照；完整采购成本和跨厂商互操作需另行验证。
 
+## 本地设计对照检查
+
+使用纯 Python 的 [design_check.py](scripts/README.md#本地设计对照检查) 核对独立网表的物理脚连通关系、显式的焊盘中心距离约束。只检查输入数据，不代替原生 EDA 的 ERC/DRC、生产检验或样板实测。
+
 ## 版本变更
+
+- **V1.5**：架构前成熟方案检索、许可及差异改型记录；可选原生工具适配；新增独立网表和量化焊盘距离检查，保留原整页原理图、布局预演和 BOM 流程。
 
 - **V1.4**：按整页交付、分区复现，复用同一份 SVG 和电路数据；增加本区料表、页末成本与跨页网复核。
 - **V1.3**：整板先设计后复现，批量采购核验；一个电路 JSON 生成离线原理图、同源 BOM 和连接表，复用现有成本核算。

@@ -1,6 +1,8 @@
 # 参考资料
 
 - [阶段工作流](workflow.md)
+- [成熟方案检索与改型](reference-discovery.md)
+- [可选原生 EDA 适配](tool-adapters.md)
 - [板框与布局](layout.md)
 - [制造与首次上电](release.md)
 
