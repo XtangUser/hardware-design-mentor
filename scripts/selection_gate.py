@@ -2,6 +2,7 @@
 """Check recorded native drawing evidence, not live catalog/library truth."""
 import argparse
 import csv
+from copy import deepcopy
 from collections import Counter
 from datetime import date
 import json
@@ -156,10 +157,25 @@ def check(data, sheet):
     return errors, rows
 
 
+def record_native_miss(data, ref, evidence):
+    """Invalidate every occurrence of the reported exact library part without rewiring."""
+    if not nonempty(evidence):
+        raise ValueError("record the actual search result")
+    updated = deepcopy(data)
+    part = updated["parts"][updated["components"][ref]["part"]]
+    native = part.setdefault("selection", {}).setdefault("native", {})
+    native.update(status="not_found", evidence=evidence)
+    return updated
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("circuit", type=Path)
-    parser.add_argument("--sheet", required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--sheet")
+    mode.add_argument("--record-native-miss", metavar="REF",
+                      help="print amended circuit JSON to stdout; do not overwrite input")
+    parser.add_argument("--evidence", help="actual observed search result and client context")
     parser.add_argument("--netlist", type=Path, help="optional expected netlist on successful record check")
     args = parser.parse_args()
     try:
@@ -168,6 +184,14 @@ def main():
         if args.netlist and args.netlist.exists():
             raise ValueError("netlist already exists; use a new versioned path")
         data = json.loads(args.circuit.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_key)
+        if args.record_native_miss:
+            if args.netlist:
+                raise ValueError("cannot emit expected netlist with a missing device")
+            print(json.dumps(record_native_miss(data, args.record_native_miss, args.evidence),
+                             ensure_ascii=False, indent=2))
+            return 0
+        if args.evidence:
+            raise ValueError("--evidence requires --record-native-miss")
         errors, rows = check(data, args.sheet)
         if errors:
             print("BLOCKED — not ready for drawing")

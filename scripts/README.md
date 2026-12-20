@@ -61,3 +61,14 @@ python3 scripts/design_check.py placement placement-rules.json
 ```
 
 允许 `min_mm`、`max_mm` 或同时存在；缺端点时 UNKNOWN，不得通过。脚本检查平面中心距，不是实际走线长度、环路面积、阻抗、焊盘间隙或布线 DRC。输出 JSON（可重定向到报告），包含输入 SHA-256，退出码 0=PASS、1=FAIL、2=UNKNOWN/ERROR。每次改动使用本版真实数据重新跑；不把脚本 PASS 当成生产资格。
+
+
+## 聊天原理图分区渲染
+
+```bash
+python3 scripts/schematic_preview.py circuit.json --chat-sheet 01_POWER
+python3 scripts/schematic_preview.py circuit.json --chat-sheet 01_POWER --chat-format png
+python3 scripts/selection_gate.py circuit.json --record-native-miss C1 --evidence '目标专业版按 C 号和完整型号搜索均未找到'
+```
+
+聊天入口只向标准输出给 JSON：每区同源的矢量图及放置行，默认整页通过记录检查后才输出；`--draft` 在图中标记未放行并隐藏候选 C 号。主机使用平台的内联图像接口渲染图，不要把 JSON、Base64 或 SVG 源码直接发给用户。第二条命令用已安装的 Inkscape 生成内存 PNG（无需下载）；仅在平台不支持矢量时使用。当前布局使用同名网标签和独立正交引线，不自动画跨器件导线或原生 EDA 工程。需要更多器件时拆分功能区域。第三条命令返回修订后的 circuit JSON，不覆盖原件；核对并纳入原设计数据后再做替换，不能只换显示文字。旧位置参数形式仍按需生成离线原理图。
